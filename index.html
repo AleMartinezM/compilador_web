@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compilador, Traductor Multi-arquitectura y Generador de VHDL (32 bits)</title>
+<style>
+  :root{
+    --vino:#b8326a;--vino-osc:#6b143e;--cafe:#8c1d52;--cafe-cl:#d94f88;
+    --crema:#fdf2f7;--arena:#f8e3ee;--dorado:#d94f88;--tinta:#2d1020;
+    --papel:#ffffff;--borde:#e8c5d6;--fondo-a:#4a0e2e;--fondo-b:#8c1d52
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Segoe UI',Tahoma,sans-serif;
+    background:linear-gradient(135deg,var(--fondo-a),var(--fondo-b));
+    min-height:100vh;padding:18px;color:var(--tinta)
+  }
+  #app{
+    max-width:1460px;margin:0 auto;background:var(--crema);
+    border-radius:16px;overflow:hidden;box-shadow:0 22px 60px rgba(0,0,0,.42);
+    border:1px solid rgba(217,79,136,.45)
+  }
+  header{
+    background:linear-gradient(135deg,var(--fondo-a),var(--fondo-b));
+    color:#fff;padding:20px 24px;text-align:center;
+    border-bottom:4px solid var(--dorado)
+  }
+  header h1{font-size:1.45em;letter-spacing:.3px}
+  header p{opacity:.88;font-size:.9em;margin-top:5px}
+
+  main{
+    display:grid;grid-template-columns:minmax(300px,370px) minmax(0,1fr);
+    gap:18px;padding:18px;align-items:start
+  }
+  section{
+    background:#fff;border-radius:12px;padding:16px;
+    box-shadow:0 3px 10px rgba(74,14,46,.12);border:1px solid var(--arena);
+    min-width:0;overflow:hidden
+  }
+  h3{
+    color:var(--vino);border-bottom:2px solid var(--dorado);
+    padding-bottom:6px;margin-bottom:12px;font-size:1.05em;
+    display:flex;align-items:center;justify-content:space-between
+  }
+
+  textarea,pre,select{
+    font-family:'Courier New',monospace;font-size:13px;width:100%;
+    border:1.5px solid var(--borde);border-radius:8px;background:var(--papel);
+    padding:10px;color:var(--tinta);transition:border-color .15s,box-shadow .15s
+  }
+  textarea:focus,pre:focus,select:focus{
+    outline:none;border-color:var(--vino);box-shadow:0 0 0 3px rgba(184,50,106,.18)
+  }
+  select{font-family:inherit;margin-bottom:10px;padding:8px 10px;font-weight:600;color:var(--cafe)}
+  textarea{height:330px;resize:vertical;line-height:1.45}
+  .opt{display:flex;align-items:flex-start;gap:7px;margin-top:10px;font-size:.86em;color:var(--cafe);line-height:1.35}
+  .opt input{margin-top:2px;accent-color:var(--vino)}
+  pre{height:360px;overflow:auto;white-space:pre;line-height:1.42}
+
+  button{
+    border:none;border-radius:8px;padding:9px 14px;font-weight:bold;
+    cursor:pointer;color:#fff;background:var(--vino);
+    transition:background .15s,transform .08s;font-size:.86em
+  }
+  button:hover:not(:disabled){background:var(--vino-osc)}
+  button:active:not(:disabled){transform:translateY(1px)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .go{margin-top:12px;width:100%;font-size:.98em;padding:11px 16px}
+
+  /* Barra de grupos y subpestañas */
+  .grp-bar{
+    display:flex;gap:6px;flex-wrap:wrap;padding:7px;
+    background:var(--crema);border:1px solid var(--arena);border-radius:10px;margin-bottom:8px
+  }
+  .grp-btn{background:transparent;color:var(--cafe);padding:7px 12px;border-radius:7px}
+  .grp-btn:hover:not(:disabled){background:var(--arena);color:var(--tinta)}
+  .grp-btn.on{background:var(--vino);color:var(--crema);box-shadow:0 2px 6px rgba(74,14,46,.3)}
+
+  .tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+  .tabs button{background:var(--arena);color:var(--cafe);padding:7px 12px;font-size:.84em}
+  .tabs button:hover:not(:disabled){background:var(--vino-osc);color:#fff}
+  .tabs button.on{background:var(--vino);color:#fff;outline:2px solid var(--cafe-cl)}
+
+  #desc{
+    font-size:.85em;color:var(--cafe);background:var(--papel);
+    border:1px solid var(--arena);border-left:4px solid var(--dorado);
+    padding:8px 12px;margin-bottom:10px;border-radius:6px;line-height:1.4
+  }
+
+  #msg{margin-top:12px;padding:10px 12px;border-radius:8px;font-size:.88em;display:none;line-height:1.4}
+  .ok{background:#fdf2f7;color:#4a0e2e;border:1px solid var(--borde);border-left:4px solid var(--vino)}
+  .bad{background:#fde8e8;color:#7a1010;border:1px solid #e9a8a8;border-left:4px solid #c53030}
+
+  /* Descargas organizadas */
+  .dl-wrap{
+    margin-top:12px;padding:10px 12px;background:var(--crema);
+    border:1px solid var(--arena);border-radius:10px
+  }
+  .dl-title{font-size:.8em;font-weight:bold;color:var(--cafe);text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px}
+  .dl{display:flex;gap:6px;flex-wrap:wrap}
+  .dl button{background:var(--cafe);padding:6px 10px;font-size:.8em;border-radius:6px}
+  .dl button:hover{background:var(--vino-osc)}
+
+  footer{
+    background:linear-gradient(135deg,var(--fondo-a),var(--fondo-b));
+    color:#fff;text-align:center;padding:12px 18px;font-size:.84em;
+    border-top:2px solid var(--dorado)
+  }
+
+  .tr-bar{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    background:var(--crema);border:1px solid var(--arena);padding:8px 10px;border-radius:8px
+  }
+  .tr-bar button{padding:6px 11px;font-size:.84em;background:var(--cafe)}
+  .tr-bar button:hover:not(:disabled){background:var(--vino-osc)}
+
+  /* Traductor bidireccional */
+  #tr-view{display:none;flex-direction:column;gap:10px;min-width:0}
+  .tr-sel{width:auto;margin:0 0 0 4px;padding:5px 8px}
+
+
+  @media(max-width:860px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Compilador, Traductor Multi-arquitectura y Generador de VHDL</h1>
+    <p>C → RISC-V (RV32I) · MIPS32 · ARM32 | Traducción entre arquitecturas, desensambladores de 32 bits y generación de VHDL</p>
+  </header>
+  <main>
+    <section>
+      <h3><span>Código C</span></h3>
+      <select id="ej"></select>
+      <textarea id="src" spellcheck="false"></textarea>
+      <label class="opt">
+        <input type="checkbox" id="slot" checked>
+        <span>Slot de retardo MIPS (pone un <code>nop</code> después de cada salto, como el MIPS real)</span>
+      </label>
+      <button class="go" id="btn">Compilar y Traducir</button>
+      <div id="msg"></div>
+    </section>
+
+    <section>
+      <h3><span>Explorador de Resultados</span></h3>
+      <div class="grp-bar" id="grp-bar"></div>
+      <div class="tabs" id="tabs"></div>
+      <div id="desc"></div>
+
+      <pre id="out"></pre>
+
+      <div id="tr-view">
+        <div class="tr-bar">
+          <label style="font-size:.85em;color:var(--cafe);font-weight:bold">Origen:
+            <select id="tr-origen" class="tr-sel">
+              <option value="riscv">RISC-V (RV32I)</option>
+              <option value="mips">MIPS32</option>
+              <option value="arm">ARM32</option>
+            </select>
+          </label>
+          <label style="font-size:.85em;color:var(--cafe);font-weight:bold">Destino:
+            <select id="tr-destino" class="tr-sel">
+              <option value="mips">MIPS32</option>
+              <option value="arm">ARM32</option>
+              <option value="riscv">RISC-V (RV32I)</option>
+            </select>
+          </label>
+          <label style="font-size:.85em;color:var(--cafe);font-weight:bold">Salida:
+            <select id="tr-fmt" class="tr-sel">
+              <option value="asm">Ensamblador (.asm)</option>
+              <option value="hex">Hexadecimal (.hex)</option>
+              <option value="bin">Binario (.bin)</option>
+            </select>
+          </label>
+          <button id="tr-cargar" type="button" style="padding:6px 10px;font-size:.82em;background:var(--cafe)">Cargar actual</button>
+          <button id="tr-run" type="button" style="padding:6px 12px;font-size:.82em">Traducir</button>
+        </div>
+        <textarea id="tr-in" spellcheck="false" style="height:145px" placeholder="Pega aquí código ensamblador o palabras de 32 bits (0x... o 32 bits) en la arquitectura de origen..."></textarea>
+        <pre id="tr-out" style="height:185px"></pre>
+        <div id="tr-info" style="font-size:.85em;color:var(--cafe)"></div>
+      </div>
+
+      <div class="dl-wrap">
+        <div class="dl-title">Exportar archivos generados</div>
+        <div class="dl" id="dl"></div>
+      </div>
+    </section>
+  </main>
+  <footer>Compilador de C a RISC-V RV32I · Ensambladores y desensambladores de 32 bits (RISC-V, MIPS32, ARM32) · Traductor bidireccional entre arquitecturas · Generador de VHDL · C soportado (todo dentro de int main()): int y arreglos int a[N], constantes de 32 bits, + - * / % &amp; | ^ ~ &lt;&lt; &gt;&gt;, comparaciones, &amp;&amp; || !, if/else, while, do-while, for, break, continue, ++ -- += -=, return · Sin funciones, llamadas ni punteros</footer>
+</div>
+
+<script src="js/compilador.js"></script>
+<script src="js/riscv.js"></script>
+<script src="js/mips.js"></script>
+<script src="js/arm.js"></script>
+<script src="js/procesador.js"></script>
+<script src="js/traductor.js"></script>
+<script src="js/salida.js"></script>
+<script>
+const EJEMPLOS = {
+  'Fibonacci': `int main() {
+    int n = 10;
+    int a = 0;
+    int b = 1;
+    int i = 0;
+    while (i < n) {
+        int t = a + b;
+        a = b;
+        b = t;
+        i++;
+    }
+    return 0;
+}`,
+  'Suma de un arreglo': `int main() {
+    int a[5] = {3, 8, 1, 9, 4};
+    int s = 0;
+    for (int i = 0; i < 5; i++) {
+        s += a[i];
+    }
+    return 0;
+}`,
+  'Ordenamiento burbuja': `int main() {
+    int a[5] = {5, 2, 9, 1, 7};
+    int n = 5;
+    for (int i = 0; i < n - 1; i++) {
+        for (int j = 0; j < n - 1 - i; j++) {
+            if (a[j] > a[j + 1]) {
+                int t = a[j];
+                a[j] = a[j + 1];
+                a[j + 1] = t;
+            }
+        }
+    }
+    return 0;
+}`,
+  'MCD, producto y división': `int main() {
+    int a = 84;
+    int b = 36;
+    while (b != 0) {
+        int t = a % b;
+        a = b;
+        b = t;
+    }
+    int producto = 123 * 45;
+    int cociente = 1000 / 7;
+    int resto = 1000 % 7;
+    return 0;
+}`,
+  'Primos (do-while, break y continue)': `int main() {
+    int primos[8];
+    int cantidad = 0;
+    int n = 1;
+    do {
+        n++;
+        int d = 2;
+        int primo = 1;
+        while (d * d <= n) {
+            if (n % d == 0) {
+                primo = 0;
+                break;
+            }
+            d++;
+        }
+        if (primo == 0) continue;
+        primos[cantidad] = n;
+        cantidad++;
+    } while (cantidad < 8);
+    return 0;
+}`,
+  'Operadores lógicos y de bits': `int main() {
+    int a = 5;
+    int b = 0;
+    int c = 12;
+    int r1 = (a > 3) && (c < 20);
+    int r2 = (b != 0) || (a == 5);
+    int r3 = !b;
+    int r4 = (a < 3 || c > 10) && !(b == 1);
+    int m = (a & c) | (a ^ c);
+    int d = (c << 2) >> 1;
+    return 0;
+}`,
+  'Constantes de 32 bits': `int main() {
+    int grande = 0x12345678;
+    int negativa = -123456789;
+    int mascara = 0xFFFF0000;
+    int x = grande ^ mascara;
+    int y = 100000 + 3;
+    return 0;
+}`
+};
+
+const GRUPOS = {
+  rv:   { label: 'RISC-V (RV32I)',     tabs: ['tokens', 'ast', 'asm', 'bin', 'hex', 'dasm'] },
+  mips: { label: 'MIPS32',             tabs: ['mips', 'mipsbin', 'mipshex', 'mipsdasm'] },
+  arm:  { label: 'ARM32',              tabs: ['arm', 'armbin', 'armhex', 'armdasm'] },
+  hw:   { label: 'VHDL',               tabs: ['vhdl', 'mipsvhdl', 'vhdlcpu', 'vhdltb'] },
+  tr:   { label: 'Traductor ↔',        tabs: ['traductor'] }
+};
+
+const TABS = {
+  tokens: 'Tokens', ast: 'Árbol AST', asm: 'Ensamblador', bin: 'Binario 32b', hex: 'Hexadecimal',
+  dasm: 'Desensamblador',
+  mips: 'MIPS asm', mipsbin: 'MIPS bin', mipshex: 'MIPS hex', mipsdasm: 'MIPS Desensamblador',
+  arm: 'ARM asm', armbin: 'ARM bin', armhex: 'ARM hex', armdasm: 'ARM Desensamblador',
+  vhdl: 'VHDL IMEM RV', mipsvhdl: 'VHDL IMEM MIPS', vhdlcpu: 'VHDL Procesador', vhdltb: 'VHDL Testbench',
+  traductor: 'Traductor entre ISAs'
+};
+
+const DESC = {
+  tokens: 'Fase 1 · Análisis léxico: el programa en C se descompone en tokens (palabras reservadas, identificadores, constantes y símbolos).',
+  ast: 'Fase 2 · Análisis sintáctico: representación jerárquica del programa mediante un árbol de sintaxis abstracta (AST).',
+  asm: 'Fase 3 · Generación de código: instrucciones RISC-V RV32I obtenidas a partir del árbol de sintaxis abstracta.',
+  bin: 'Fase 4 · Ensamblado: codificación de cada instrucción RISC-V en una palabra binaria de 32 bits.',
+  hex: 'Representación hexadecimal de las palabras de 32 bits del programa RISC-V.',
+  dasm: 'Desensamblador RISC-V: reconstruye los mnemónicos a partir de las palabras binarias de 32 bits.',
+  traductor: 'Traductor bidireccional entre RISC-V, MIPS32 y ARM32; acepta como entrada ensamblador o palabras binarias de 32 bits.',
+  vhdl: 'Memoria de instrucciones (IMEM) en VHDL, inicializada con el programa RISC-V.',
+  mips: 'Traducción a MIPS32: adaptación de comparaciones y saltos, manejo opcional del slot de retardo y asignación de registros.',
+  mipsbin: 'Ensamblado MIPS32: palabras binarias de 32 bits en formatos R, I y J.',
+  mipshex: 'Representación hexadecimal de las palabras de 32 bits del programa MIPS32.',
+  mipsdasm: 'Desensamblador MIPS32: reconstruye las instrucciones a partir de palabras de 32 bits.',
+  arm: 'Traducción a ARM32: instrucciones de 32 bits con ejecución condicional, comparaciones CMP y registros r0 a r15.',
+  armbin: 'Ensamblado ARM32: palabras binarias de 32 bits.',
+  armhex: 'Representación hexadecimal de las palabras de 32 bits del programa ARM32.',
+  armdasm: 'Desensamblador ARM32: reconstruye las instrucciones a partir de palabras de 32 bits.',
+  mipsvhdl: 'Memoria de instrucciones (IMEM) en VHDL con el programa MIPS32; las posiciones libres se rellenan con nop (0x00000000).',
+  vhdlcpu: 'Procesador monociclo RV32I de 32 bits en VHDL-2008 con el programa almacenado en la ROM. Módulos: ALU, banco de registros (a1, a2, ad, di, do1, do2), unidad de control (wer, wem, alu_src, alu2reg, imm_rd, branch, br_neg), generador de inmediatos, memoria de datos (lb/lh/lw/sb/sh/sw) y lógica del PC con jal, jalr y saltos condicionales.',
+  vhdltb: 'Banco de pruebas: ejecuta el procesador hasta que el PC deja de cambiar y vuelca los registros y la memoria. Verificación con la herramienta externa GHDL: ghdl -a --std=08 procesador_monociclo.vhd tb_procesador.vhd && ghdl --elab-run --std=08 tb_procesador'
+};
+
+const ARCHIVOS = {
+  asm: 'programa.asm', bin: 'programa.bin.txt', hex: 'programa.hex', dasm: 'programa_dasm.asm',
+  vhdl: 'imem.vhd', mips: 'programa_mips.asm', mipsbin: 'programa_mips.bin.txt',
+  mipshex: 'programa_mips.hex', mipsdasm: 'programa_mips_dasm.asm',
+  arm: 'programa_arm.asm', armbin: 'programa_arm.bin.txt', armhex: 'programa_arm.hex',
+  armdasm: 'programa_arm_dasm.asm', mipsvhdl: 'imem_mips.vhd', vhdlcpu: 'procesador_monociclo.vhd', vhdltb: 'tb_procesador.vhd'
+};
+
+const $ = id => document.getElementById(id);
+let res = {}, fase = 'asm', grupoActual = 'rv';
+
+function grupoDeFase(f) {
+  for (const [g, info] of Object.entries(GRUPOS)) {
+    if (info.tabs.includes(f)) return g;
+  }
+  return 'rv';
+}
+
+function seleccionarGrupo(g, tabPreferida = null) {
+  grupoActual = g;
+  const lista = GRUPOS[g].tabs;
+  const siguienteTab = (tabPreferida && lista.includes(tabPreferida)) ? tabPreferida : lista[0];
+  mostrar(siguienteTab);
+}
+
+function cargarActualEnTraductor() {
+  const o = $('tr-origen').value;
+  if (o === 'riscv') $('tr-in').value = res.asm || '';
+  else if (o === 'mips') $('tr-in').value = res.mips || '';
+  else if (o === 'arm') $('tr-in').value = res.arm || '';
+  traducirUI();
+}
+
+function traducirUI() {
+  if (typeof traducirEntreArquitecturas !== 'function') return;
+  try {
+    const out = traducirEntreArquitecturas(
+      $('tr-origen').value,
+      $('tr-destino').value,
+      $('tr-in').value,
+      { delaySlot: $('slot').checked }
+    );
+    const fmt = $('tr-fmt').value;
+    $('tr-out').textContent = fmt === 'hex' ? out.hexDestino : (fmt === 'bin' ? out.binDestino : out.asmDestino);
+    $('tr-info').textContent = `✔ Traducido: ${out.wordsDestino.length} instrucciones de 32 bits.`;
+  } catch (e) {
+    $('tr-out').textContent = '; ERROR: ' + e.message;
+    $('tr-info').textContent = '✘ ' + e.message;
+  }
+}
+
+function mostrar(f) {
+  fase = f;
+  grupoActual = grupoDeFase(f);
+
+  $('grp-bar').innerHTML = Object.entries(GRUPOS)
+    .map(([k, info]) => `<button class="grp-btn ${k === grupoActual ? 'on' : ''}" onclick="seleccionarGrupo('${k}')">${info.label}</button>`)
+    .join('');
+
+  $('tabs').innerHTML = GRUPOS[grupoActual].tabs
+    .map(k => `<button class="${k === f ? 'on' : ''}" onclick="mostrar('${k}')">${TABS[k]}</button>`)
+    .join('');
+
+  $('desc').textContent = DESC[f] || '';
+  $('out').style.display = 'none';
+  $('tr-view').style.display = 'none';
+
+  if (f === 'traductor') {
+    $('tr-view').style.display = 'flex';
+    if (!$('tr-in').value.trim()) cargarActualEnTraductor();
+    else traducirUI();
+  } else {
+    $('out').style.display = 'block';
+    $('out').textContent = res[f] || '';
+  }
+}
+
+function descargar(f) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([res[f] || ''], { type: 'text/plain' }));
+  a.download = ARCHIVOS[f]; a.click(); URL.revokeObjectURL(a.href);
+}
+function aviso(txt, ok) { const m = $('msg'); m.style.display = 'block'; m.className = ok ? 'ok' : 'bad'; m.textContent = txt; }
+
+function compilar() {
+  try {
+    const tokens = lex($('src').value), ast = parse(tokens), slot = $('slot').checked;
+    const { asm, memBytes } = generarRISCV(ast), words = ensamblar(asm);
+    const dasm = desensamblar(words);
+
+    let asmM = '', wordsM = [], errM = null;
+    try { asmM = riscvAMIPS(asm, { delaySlot: slot }); wordsM = ensamblarMIPS(asmM); }
+    catch (e) { errM = e.message; asmM = '; ERROR: ' + e.message; }
+    const mipsdasm = wordsM.length ? desensamblarMIPS(wordsM) : '';
+
+    let asmA = '', wordsA = [], errA = null, detA = null;
+    try { detA = riscvAARMDetallado(asm, { dataEnd: memBytes }); asmA = detA.asm; wordsA = ensamblarARM(asmA); }
+    catch (e) { errA = e.message; asmA = '; ERROR: ' + e.message; }
+    const armdasm = wordsA.length ? desensamblarARM(wordsA) : '';
+
+    res = {
+      tokens: tokens.filter(t => t.k !== 'eof').map(t => `${String(t.line).padStart(3)}  ${t.k.padEnd(7)} ${t.v}`).join('\n'),
+      ast: JSON.stringify(ast, null, 2), asm, bin: aBin(words), hex: aHex(words), dasm,
+      vhdl: aVHDL(words),
+      mips: asmM, mipsbin: aBin(wordsM), mipshex: aHex(wordsM), mipsdasm,
+      arm: asmA, armbin: aBin(wordsA), armhex: aHex(wordsA), armdasm,
+      mipsvhdl: wordsM.length ? aVHDL(wordsM, 256, 'MIPS') : '',
+      vhdlcpu: generarVHDLProcesador(words),
+      vhdltb: generarVHDLTestbench()
+    };
+    mostrar(fase);
+    if (fase === 'traductor') cargarActualEnTraductor();
+    // Solo se exportan ensamblador, binario, hexadecimal y desensamblador; el VHDL se ve en su pestaña
+    const SIN_DESCARGA = ['vhdl', 'mipsvhdl', 'vhdlcpu', 'vhdltb'];
+    $('dl').innerHTML = Object.keys(ARCHIVOS).filter(k => !SIN_DESCARGA.includes(k)).map(k => `<button onclick="descargar('${k}')">⬇ ${ARCHIVOS[k]}</button>`).join('');
+
+    const derrA = detA && detA.derrame ? ` (con ${detA.nRegs} registros: derrame a memoria)` : '';
+    const base = `Instrucciones de 32 bits generadas · RISC-V: ${words.length} · MIPS32: ${wordsM.length} · ARM32: ${wordsA.length}${derrA}`;
+    if (errM || errA) aviso(`${base}. Aviso: ${[errM && 'MIPS: ' + errM, errA && 'ARM: ' + errA].filter(Boolean).join(' | ')}`, false);
+    else aviso(`${base}. ✔ Compilación y traducción completadas.`, true);
+  } catch (e) { aviso(e.message, false); }
+}
+
+$('tr-origen').onchange = cargarActualEnTraductor;
+$('tr-destino').onchange = traducirUI;
+$('tr-fmt').onchange = traducirUI;
+$('tr-cargar').onclick = cargarActualEnTraductor;
+$('tr-run').onclick = traducirUI;
+
+$('ej').innerHTML = Object.keys(EJEMPLOS).map(k => `<option>${k}</option>`).join('');
+$('ej').onchange = () => { $('src').value = EJEMPLOS[$('ej').value]; compilar(); };
+$('slot').onchange = compilar;
+$('src').value = EJEMPLOS['Fibonacci']; $('btn').onclick = compilar; mostrar('asm'); compilar();
+</script>
+</body>
+</html>
